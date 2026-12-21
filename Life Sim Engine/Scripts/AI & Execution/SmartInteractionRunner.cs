@@ -175,28 +175,42 @@ public class SmartInteractionRunner : MonoBehaviour
         FinishCleanup(completed: true);
     }
 
-    private IEnumerator AlignToAnchorRoutine(Transform anchor, float duration)
+private IEnumerator AlignToAnchorRoutine(Transform anchor, float duration)
+{
+    Vector3 startPos = _actor.Transform.position;
+    Quaternion startRot = _actor.Transform.rotation;
+
+    // Lock Y to the actor's current grounded height so it never jumps to the anchor's Y
+    Vector3 targetPos = new Vector3(anchor.position.x, startPos.y, anchor.position.z);
+
+    // Optional: only rotate on the Y axis too, so tilted anchors don't tip the NPC over
+    Vector3 flatForward = anchor.forward;
+    flatForward.y = 0f;
+    Quaternion targetRot = flatForward.sqrMagnitude > 0.001f
+        ? Quaternion.LookRotation(flatForward)
+        : startRot;
+
+    if (duration <= 0.001f)
     {
-        if (duration <= 0.001f)
-        {
-            _actor.Transform.SetPositionAndRotation(anchor.position, anchor.rotation);
-            yield break;
-        }
-
-        Vector3 startPos = _actor.Transform.position;
-        Quaternion startRot = _actor.Transform.rotation;
-        float elapsed = 0f;
-
-        while (elapsed < duration)
-        {
-            elapsed += Time.deltaTime;
-            float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / duration));
-            _actor.Transform.SetPositionAndRotation(Vector3.Lerp(startPos, anchor.position, t), Quaternion.Slerp(startRot, anchor.rotation, t));
-            yield return null;
-        }
-
-        _actor.Transform.SetPositionAndRotation(anchor.position, anchor.rotation);
+        _actor.Transform.SetPositionAndRotation(targetPos, targetRot);
+        yield break;
     }
+
+    float elapsed = 0f;
+
+    while (elapsed < duration)
+    {
+        elapsed += Time.deltaTime;
+        float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / duration));
+        _actor.Transform.SetPositionAndRotation(
+            Vector3.Lerp(startPos, targetPos, t),
+            Quaternion.Slerp(startRot, targetRot, t)
+        );
+        yield return null;
+    }
+
+    _actor.Transform.SetPositionAndRotation(targetPos, targetRot);
+}
 
     private void ApplyNeeds(float scale)
     {
